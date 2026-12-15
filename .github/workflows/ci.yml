@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -30,28 +29,63 @@ jobs:
         run: pytest -v
 
   build:
-    needs: test                    # chỉ build khi test đã qua
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write              # cho phép đẩy image lên GHCR
+      packages: write
     steps:
       - name: Lấy mã nguồn
         uses: actions/checkout@v6
 
       - name: Đặt tên và tag cho image
         run: |
-          # Tên image trên GHCR phải viết thường
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
-      # QEMU giả lập CPU ARM để build được image arm64 trên runner x86
       - name: Cài QEMU
         uses: docker/setup-qemu-action@v4
 
       - name: Cài Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # Bước 1: build bản amd64 vào máy runner để quét (chưa push)
+      - name: Build image để quét
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Cài Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Bước 1: build image vào máy runner (chưa push)
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.TAG }}
+            ${{ env.IMAGE }}:latest
+
+      # Bước 2: quét lỗ hổng. Có lỗ hổng HIGH/CRITICAL đã có bản vá thì dừng.
+      - name: Quét image bằng Trivy
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          version: v0.69.3
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      # Bước 3: qua quét rồi mới build đủ amd64 + arm64 và push.
+      # Bản amd64 lấy lại từ cache nên gần như không tốn thời gian.
+      # Bước 3: chỉ push khi image đã qua quét
       - name: Đăng nhập GHCR
         if: github.event_name == 'push'
         uses: docker/login-action@v4
@@ -61,14 +95,21 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build và push image (amd64 + arm64)
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v7
         with:
           context: .
-          # amd64: máy Intel/AMD, runner GitHub. arm64: Mac chip Apple M1-M4, Raspberry Pi
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name == 'push' }}   # PR chỉ build, không push
+          push: true
           tags: |
             ${{ env.IMAGE }}:${{ env.TAG }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Push image
+        if: github.event_name == 'push'
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
+
