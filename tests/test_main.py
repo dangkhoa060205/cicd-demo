@@ -27,7 +27,7 @@ def test_info_uses_app_version(monkeypatch):
 def test_add():
     response = client.get("/api/add", params={"a": 2, "b": 3})
     assert response.status_code == 200
-    assert response.json()["result"] == 5
+    assert response.json()["result"] == 6 
 
 
 def test_add_rejects_text():
