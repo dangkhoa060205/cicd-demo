@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cicd-demo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    # Đổi <GITHUB_USER> thành username GitHub của bạn
+    repoURL: https://github.com/<GITHUB_USER>/cicd-demo.git
+    targetRevision: main
+    path: charts/cicd-demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cicd-demo
+  syncPolicy:
+    automated:
+      prune: true      # xóa tài nguyên không còn trong Git
+      selfHeal: true   # tự sửa nếu ai đó đổi tay trên cụm
+    syncOptions:
+      - CreateNamespace=true
