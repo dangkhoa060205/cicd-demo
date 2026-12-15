@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -27,6 +28,7 @@ jobs:
 
       - name: Chạy test
         run: pytest -v
+
   build:
     needs: test                    # chỉ build khi test đã qua
     runs-on: ubuntu-latest
