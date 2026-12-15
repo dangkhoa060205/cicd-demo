@@ -1,0 +1,21 @@
+replicaCount: 2
+
+image:
+  # Đổi <GITHUB_USER> thành username GitHub của bạn (viết thường)
+  repository: ghcr.io/<GITHUB_USER>/cicd-demo
+  # CI sẽ tự cập nhật dòng tag này sau mỗi lần build
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 80
+
+ingress:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
