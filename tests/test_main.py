@@ -27,11 +27,11 @@ def test_info_uses_app_version(monkeypatch):
 def test_add():
     response = client.get("/api/add", params={"a": 2, "b": 3})
     assert response.status_code == 200
-<<<<<<< HEAD
+
     assert response.json()["result"] == 5
-=======
+
     assert response.json()["result"] == 5 
->>>>>>> 011b1c95d592951157e99cde53bebc0018692bfd
+
 
 
 def test_add_rejects_text():
